@@ -103,8 +103,9 @@ Notes:
   binding a modkey-only keysym can interfere with your existing `ALT + …` binds.
 - `SUPER+P` is already `window.pseudo()` in the default config, so timer-pause uses
   `SUPER+SHIFT+P`.
-- All commands are ignored unless the game window is focused, so the binds are safe
-  to keep global.
+- All commands are ignored unless the game window is focused, and the overlays
+  (guide, decoder, hints) are hidden whenever PoE is not the active window —
+  same behavior as the AutoHotkey original.
 - Full snippet: `contrib/exileui.lua` (syntax-checked with `luac -p`).
 
 ## Commands

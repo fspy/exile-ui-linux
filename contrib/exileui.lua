@@ -16,7 +16,7 @@
 hl.bind("mouse:274", function()
 	hl.dispatch(hl.dsp.submap("exileui"))
 	hl.dispatch(hl.dsp.exec_cmd("exileui omni-press"))
-end, { mouse = true, non_consuming = true, submap_universal = true })
+end, { non_consuming = true, submap_universal = true })
 
 hl.bind("mouse:274", function()
 	hl.dispatch(hl.dsp.exec_cmd("exileui omni-release"))
@@ -43,6 +43,12 @@ hl.bind("ALT + E", hl.dsp.exec_cmd("exileui decoder-release"), { release = true,
 -- While editing: toggles the locked overlay. While locked: holding it hides.
 hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd("exileui decoder-alt-press"), { non_consuming = true, submap_universal = true })
 hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd("exileui decoder-alt-release"), { release = true, non_consuming = true, submap_universal = true })
+
+-- Experimental (upstream parity): hold LEFT ALT to toggle the locked overlay
+-- while editing / hide it while locked. Binding a modkey-only keysym can affect
+-- ALT+… binds, so it is off by default.
+-- hl.bind("Alt_L", hl.dsp.exec_cmd("exileui decoder-alt-press"), { non_consuming = true })
+-- hl.bind("Alt_L", hl.dsp.exec_cmd("exileui decoder-alt-release"), { release = true, non_consuming = true })
 
 -- ── guide panel ──────────────────────────────────────────────────────────────
 hl.bind("SUPER + G", hl.dsp.exec_cmd("exileui guide-toggle"), { submap_universal = true })

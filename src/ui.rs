@@ -320,8 +320,7 @@ impl Ui {
     }
 
     fn present_default(&mut self) {
-        self.win_guide.set_visible(self.guide_visible);
-        self.win_decoder.set_visible(self.decoder_locked);
+        self.apply_visibility();
         self.win_hints.set_visible(false);
         apply_pos(&self.win_guide, self.guide_pos.0, self.guide_pos.1);
         apply_pos(&self.win_decoder, 0, 0);
@@ -688,8 +687,17 @@ impl Ui {
             0.0
         };
         self.win_decoder.set_opacity(dec_opacity);
+    }
+
+    /// Overlays are only shown while the game is the active window.
+    fn apply_visibility(&self) {
+        let show = self.focused;
+        self.win_guide.set_visible(show && self.guide_visible);
         self.win_decoder
-            .set_visible(self.decoder_tab || self.decoder_locked);
+            .set_visible(show && (self.decoder_tab || self.decoder_locked));
+        if !show {
+            self.win_hints.set_visible(false);
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -710,6 +718,7 @@ impl Ui {
                         u.apply_input_regions();
                         u.apply_opacity();
                     }
+                    u.apply_visibility();
                 }
             }
             Event::Log(LogEvent::Area {
@@ -939,6 +948,7 @@ impl Ui {
 
         u.apply_opacity();
         u.apply_input_regions();
+        u.apply_visibility();
 
         if !u.decoder_pos_init && (u.decoder_locked || u.decoder_tab) && u.win_decoder.width() > 1 {
             let (mw, mh) = u.monitor_size();
