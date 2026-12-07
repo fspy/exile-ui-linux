@@ -50,38 +50,60 @@ LD_LIBRARY_PATH=$HOME/.local/lib ./target/release/exileui
 
 ## Hyprland setup
 
-Add to `hyprland.conf` and autostart the daemon:
+Hyprland's config is Lua (`hl.*`) — copy the ready-made snippet and require it:
 
-```conf
-exec-once = exileui
-
-# omni-key: hold >=200ms → decoder layouts (in town) + guide hints
-bindn = , Tab, exec, exileui tab-press
-bindr = , Tab, exec, exileui tab-release
-
-# dedicated decoder key (optional; only active when the zone has layouts)
-bindn = ALT, E, exec, exileui decoder-press
-bindr = ALT, E, exec, exileui decoder-release
-
-# hold Alt: toggle the locked overlay (while editing) / temporarily hide it (when locked)
-bindn = , ALT_L, exec, exileui decoder-alt-press
-bindr = , ALT_L, exec, exileui decoder-alt-release
-
-# guide controls
-bind = SUPER, G, exec, exileui guide-toggle
-bind = , F3, exec, exileui guide-prev
-bind = , F4, exec, exileui guide-next
-bind = SUPER, P, exec, exileui timer-pause
-
-# pick layout variant N while the decoder is open (non-consuming: the game still gets 1-8)
-bindn = , 1, exec, exileui decoder-select 1
-bindn = , 2, exec, exileui decoder-select 2
-bindn = , 3, exec, exileui decoder-select 3
+```bash
+cp contrib/exileui.lua ~/.config/hypr/exileui.lua
 ```
 
-This is also in `contrib/hyprland-binds.conf`. All commands are ignored unless the
-game window is focused, so the binds are safe globally.
+```lua
+-- ~/.config/hypr/hyprland.lua
+require("exileui")
+```
 
+The snippet autostarts the daemon and wires the binds:
+
+```lua
+hl.on("hyprland.start", function()
+	hl.exec_cmd("exileui")
+end)
+
+-- omni-key: hold >=200ms → decoder layouts (in town) + guide hints.
+-- non_consuming = the old `bindn` flag: the key still reaches the game.
+hl.bind("Tab", hl.dsp.exec_cmd("exileui tab-press"), { non_consuming = true })
+hl.bind("Tab", hl.dsp.exec_cmd("exileui tab-release"), { release = true, non_consuming = true })
+
+-- dedicated decoder key (tap = passthrough, hold >=250ms = overlay)
+hl.bind("ALT + E", hl.dsp.exec_cmd("exileui decoder-press"), { non_consuming = true })
+hl.bind("ALT + E", hl.dsp.exec_cmd("exileui decoder-release"), { release = true, non_consuming = true })
+
+-- locked mode: toggle while editing / hold-to-hide while locked
+hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd("exileui decoder-alt-press"), { non_consuming = true })
+hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd("exileui decoder-alt-release"), { release = true, non_consuming = true })
+
+hl.bind("SUPER + G", hl.dsp.exec_cmd("exileui guide-toggle"))
+hl.bind("F3", hl.dsp.exec_cmd("exileui guide-prev"), { non_consuming = true })
+hl.bind("F4", hl.dsp.exec_cmd("exileui guide-next"), { non_consuming = true })
+hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("exileui timer-pause"))
+
+for i = 1, 7 do
+	hl.bind(tostring(i), hl.dsp.exec_cmd("exileui decoder-select " .. i), { non_consuming = true })
+end
+```
+
+Notes:
+
+- `non_consuming`/`release` are the Lua equivalents of AHK's `~` passthrough and
+  the press/release pairing the hold detection needs.
+- `Alt_L` (hold-Alt upstream parity) is supported but commented out in the snippet:
+  binding a modkey-only keysym can interfere with your existing `ALT + …` binds.
+- `SUPER+P` is already `window.pseudo()` in the default config, so timer-pause uses
+  `SUPER+SHIFT+P`.
+- All commands are ignored unless the game window is focused, so the binds are safe
+  to keep global.
+- Full snippet: `contrib/exileui.lua` (syntax-checked with `luac -p`).
+
+## Commands
 ## Commands
 
 ```

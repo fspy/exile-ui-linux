@@ -27,4 +27,4 @@ cp data/fonts/Fontin-SmallCaps.ttf "$HOME/.local/share/fonts/" 2>/dev/null || tr
 fc-cache -f >/dev/null 2>&1 || true
 
 echo "installed: ~/.local/bin/exileui"
-echo "add to hyprland.conf:  exec-once = exileui   (+ binds from contrib/hyprland-binds.conf)"
+echo "enable binds: copy contrib/exileui.lua to ~/.config/hypr/ and add require(\"exileui\") to hyprland.lua"
