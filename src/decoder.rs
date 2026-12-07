@@ -2,18 +2,28 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 /// One layout image on disk. Naming convention (upstream):
-/// `{areaid} {variant}_{sub}.jpg`, e.g. `g1_11 1.jpg`, `g1_13_1 2_1.jpg`, `g1_11 x.jpg`.
+/// `{areaid} {path}.jpg`, e.g. `g1_5 1.jpg`, `g1_5 1_3.jpg`, `g1_5 1_3_1.jpg`.
+/// `path` is the space-separated-free part after the area id; underscores form
+/// a tree: `1` → `1_3` → `1_3_1`.
 #[derive(Debug, Clone)]
 pub struct ZoneFile {
     pub stem: String,
+    /// Full node path, e.g. `1`, `1_3`, `1_3_1`, `x`.
+    pub rest: String,
+    /// First component of `rest` (kept for ordering/fallback logic).
     pub variant: String,
-    pub sub: Option<String>,
     pub path: PathBuf,
 }
 
 #[derive(Default, Clone)]
 pub struct ZoneIndex {
     by_area: HashMap<String, Vec<ZoneFile>>,
+}
+
+fn rest_key(rest: &str) -> Vec<u32> {
+    rest.split('_')
+        .map(|p| p.parse::<u32>().unwrap_or(u32::MAX))
+        .collect()
 }
 
 impl ZoneIndex {
@@ -33,25 +43,19 @@ impl ZoneIndex {
                     continue;
                 };
                 let variant = rest.split('_').next().unwrap_or(rest).to_string();
-                let sub = rest.contains('_').then(|| rest.to_string());
                 by_area
                     .entry(area.to_lowercase())
                     .or_default()
                     .push(ZoneFile {
                         stem: stem.to_string(),
+                        rest: rest.to_string(),
                         variant,
-                        sub,
                         path,
                     });
             }
         }
         for files in by_area.values_mut() {
-            files.sort_by_key(|f| {
-                (
-                    f.variant.parse::<u32>().unwrap_or(999),
-                    f.sub.clone().unwrap_or_default(),
-                )
-            });
+            files.sort_by_key(|f| rest_key(&f.rest));
         }
         Self { by_area }
     }
@@ -62,12 +66,17 @@ impl ZoneIndex {
             .map(Vec::as_slice)
             .unwrap_or(&[])
     }
+
+    fn has_children(&self, area: &str, rest: &str) -> bool {
+        let prefix = format!("{rest}_");
+        self.files(area).iter().any(|f| f.rest.starts_with(&prefix))
+    }
 }
 
 #[derive(Debug, Clone)]
 pub struct Loaded {
     pub stem: String,
-    pub variant: String,
+    pub rest: String,
     pub path: PathBuf,
     /// 1-based position used by the digit binds; 0 = not selectable.
     pub index: usize,
@@ -78,8 +87,10 @@ pub struct Loaded {
 #[derive(Default)]
 pub struct Decoder {
     pub area: String,
+    /// Current drill-down node (`None` = top level).
     pub subzone: Option<String>,
-    pub exclude: HashSet<String>,
+    /// Individually hidden images (isolate / right-click exclude).
+    exclude_stems: HashSet<String>,
     rotation: HashMap<String, i32>,
     flip: HashMap<String, String>,
     pub loaded: Vec<Loaded>,
@@ -93,35 +104,55 @@ impl Decoder {
         }
         self.area = area.to_lowercase();
         self.subzone = None;
-        self.exclude.clear();
+        self.exclude_stems.clear();
         self.refresh(index);
     }
 
     pub fn refresh(&mut self, index: &ZoneIndex) {
         let files = index.files(&self.area);
-        let has_numeric = files.iter().any(|f| f.variant.parse::<u32>().is_ok());
         let mut chosen: Vec<&ZoneFile> = Vec::new();
-        for f in files {
-            if self.exclude.contains(&f.variant) {
-                continue;
+        match &self.subzone {
+            Some(sub) => {
+                let prefix = format!("{sub}_");
+                for f in files {
+                    if !f.rest.starts_with(&prefix) {
+                        continue;
+                    }
+                    // immediate children only: no further underscores
+                    if f.rest[prefix.len()..].contains('_') {
+                        continue;
+                    }
+                    if self.exclude_stems.contains(&f.stem) {
+                        continue;
+                    }
+                    chosen.push(f);
+                }
             }
-            let show = match &self.subzone {
-                Some(s) => (f.variant == *s && f.sub.is_some()) || f.variant == "x",
-                None => match f.variant.as_str() {
-                    "x" => f.sub.is_none(),
-                    "y" => !has_numeric && f.sub.is_none(),
-                    _ => f.sub.is_none(),
-                },
-            };
-            if show {
-                chosen.push(f);
+            None => {
+                let has_numeric = files.iter().any(|f| f.variant.parse::<u32>().is_ok());
+                for f in files {
+                    // top level only
+                    if f.rest.contains('_') {
+                        continue;
+                    }
+                    if self.exclude_stems.contains(&f.stem) {
+                        continue;
+                    }
+                    // `y` is the generic fallback and only shows when there are
+                    // no numeric variants at all
+                    if f.variant == "y" && has_numeric {
+                        continue;
+                    }
+                    chosen.push(f);
+                }
             }
         }
+        chosen.sort_by_key(|f| rest_key(&f.rest));
         self.loaded = chosen
             .into_iter()
             .map(|f| Loaded {
                 stem: f.stem.clone(),
-                variant: f.variant.clone(),
+                rest: f.rest.clone(),
                 path: f.path.clone(),
                 index: 0,
                 rotation: *self.rotation.get(&f.stem).unwrap_or(&0),
@@ -137,31 +168,35 @@ impl Decoder {
         !self.loaded.is_empty()
     }
 
+    /// Drill into a layout that has sub-layouts, or isolate a leaf image.
     pub fn select(&mut self, index: usize, zones: &ZoneIndex) {
-        let Some(item) = self.loaded.get(index.saturating_sub(1)) else {
+        let Some(item) = self.loaded.get(index.saturating_sub(1)).cloned() else {
             return;
         };
-        let variant = item.variant.clone();
-        // selecting a variant drills into its sub-layouts (if it has any)
-        let has_subs = zones
-            .files(&self.area)
-            .iter()
-            .any(|f| f.variant == variant && f.sub.is_some());
-        self.subzone = if has_subs { Some(variant) } else { None };
+        if zones.has_children(&self.area, &item.rest) {
+            self.subzone = Some(item.rest.clone());
+            self.exclude_stems.clear();
+        } else {
+            // isolate: hide every other image currently on screen
+            for other in &self.loaded {
+                if other.stem != item.stem {
+                    self.exclude_stems.insert(other.stem.clone());
+                }
+            }
+        }
         self.explanation = false;
         self.refresh(zones);
     }
 
+    /// Right-click: hide/show a single image.
     pub fn exclude_variant(&mut self, index: usize, zones: &ZoneIndex) {
         let Some(item) = self.loaded.get(index.saturating_sub(1)) else {
             return;
         };
-        let v = item.variant.clone();
-        if v == "x" || v == "y" {
-            return;
+        let stem = item.stem.clone();
+        if !self.exclude_stems.remove(&stem) {
+            self.exclude_stems.insert(stem);
         }
-        self.exclude.insert(v);
-        self.subzone = None;
         self.refresh(zones);
     }
 
@@ -202,9 +237,10 @@ impl Decoder {
         self.refresh(zones);
     }
 
+    /// Back to the top level for this area.
     pub fn reset_zone(&mut self, zones: &ZoneIndex) {
         self.subzone = None;
-        self.exclude.clear();
+        self.exclude_stems.clear();
         self.rotation.clear();
         self.flip.clear();
         self.explanation = false;
@@ -231,26 +267,49 @@ mod tests {
     }
 
     #[test]
-    fn groups_variants_and_respects_exclude() {
-        let dir = temp_zone_dir(&["g1_11 1.jpg", "g1_11 2.jpg", "g1_11 x.jpg", "g1_11 1_1.jpg"]);
+    fn tree_drilldown_and_isolation() {
+        let dir = temp_zone_dir(&[
+            "g1_5 1.jpg",
+            "g1_5 1_1.jpg",
+            "g1_5 1_2.jpg",
+            "g1_5 1_2_1.jpg",
+            "g1_5 1_3.jpg",
+        ]);
         let index = ZoneIndex::load(&dir);
         let mut d = Decoder::default();
-        d.set_area("G1_11", &index);
-        // base variants only (sub-images hidden until drilled in) + x
-        let stems: Vec<_> = d.loaded.iter().map(|l| l.stem.as_str()).collect();
-        assert_eq!(stems, vec!["g1_11 1", "g1_11 2", "g1_11 x"]);
+        d.set_area("G1_5", &index);
+        // top level: just the root node
+        assert_eq!(d.loaded.len(), 1);
+        assert_eq!(d.loaded[0].rest, "1");
 
-        // drill into variant 1 -> its sub-layouts
+        // drill into 1 -> its immediate children only
         d.select(1, &index);
-        assert_eq!(d.subzone.as_deref(), Some("1"));
-        let stems: Vec<_> = d.loaded.iter().map(|l| l.stem.as_str()).collect();
-        assert_eq!(stems, vec!["g1_11 1_1", "g1_11 x"]);
+        let rests: Vec<_> = d.loaded.iter().map(|l| l.rest.as_str()).collect();
+        assert_eq!(rests, vec!["1_1", "1_2", "1_3"]);
 
-        // start over, exclude variant 2
+        // 1_2 has a child -> drill again
+        d.select(2, &index);
+        assert_eq!(d.loaded.len(), 1);
+        assert_eq!(d.loaded[0].rest, "1_2_1");
+
+        // reset returns to the top level
         d.reset_zone(&index);
-        d.exclude_variant(2, &index);
-        let stems: Vec<_> = d.loaded.iter().map(|l| l.stem.as_str()).collect();
-        assert_eq!(stems, vec!["g1_11 1", "g1_11 x"]);
+        assert_eq!(d.loaded.len(), 1);
+        assert_eq!(d.loaded[0].rest, "1");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn leaf_select_isolates() {
+        let dir = temp_zone_dir(&["g1_11 1.jpg", "g1_11 2.jpg", "g1_11 x.jpg"]);
+        let index = ZoneIndex::load(&dir);
+        let mut d = Decoder::default();
+        d.set_area("g1_11", &index);
+        assert_eq!(d.loaded.len(), 3);
+        // selecting a leaf isolates it
+        d.select(2, &index);
+        assert_eq!(d.loaded.len(), 1);
+        assert_eq!(d.loaded[0].rest, "2");
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -261,7 +320,7 @@ mod tests {
         let mut d = Decoder::default();
         d.set_area("g1_1", &index);
         assert_eq!(d.loaded.len(), 1);
-        assert_eq!(d.loaded[0].stem, "g1_1 y");
+        assert_eq!(d.loaded[0].rest, "y");
         std::fs::remove_dir_all(&dir).ok();
     }
 }

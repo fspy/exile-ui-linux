@@ -25,9 +25,11 @@ end, { release = true, non_consuming = true, submap_universal = true })
 
 -- Active while the omni gesture is held: pick a layout variant, or abort.
 hl.define_submap("exileui", function()
-	for i = 1, 7 do
+	for i = 1, 8 do
 		hl.bind(tostring(i), hl.dsp.exec_cmd("exileui decoder-select " .. i), { non_consuming = true })
 	end
+	-- Q: back to the top level for this area (upstream parity)
+	hl.bind("q", hl.dsp.exec_cmd("exileui decoder-reset-zone"), { non_consuming = true })
 	-- hold Alt while holding the gesture: toggle the locked (persistent) overlay,
 	-- so it stays up after the mouse button is released. Scoped to this submap so
 	-- Alt is untouched everywhere else.

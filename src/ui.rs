@@ -121,6 +121,7 @@ struct Ui {
     last_cmd: Option<(Instant, String)>,
 
     win_guide: gtk::ApplicationWindow,
+    guide_root: gtk::Box,
     guide_lines: gtk::Box,
     guide_controls: gtk::Box,
     lbl_reco: gtk::Label,
@@ -191,6 +192,7 @@ impl Ui {
             save_acc: Instant::now(),
             last_cmd: None,
             win_guide,
+            guide_root: gtk::Box::new(gtk::Orientation::Vertical, 2),
             guide_lines: gtk::Box::new(gtk::Orientation::Vertical, 1),
             guide_controls: gtk::Box::new(gtk::Orientation::Vertical, 2),
             lbl_reco: gtk::Label::new(None),
@@ -220,6 +222,7 @@ impl Ui {
         content.add_css_class("panel");
         content.set_width_request(380);
         content.append(&self.guide_lines);
+        self.guide_root = content.clone();
 
         let controls = gtk::Box::new(gtk::Orientation::Vertical, 2);
         controls.add_css_class("controls");
@@ -417,6 +420,7 @@ impl Ui {
             self.lbl_timer_act.set_text("");
             self.lbl_timer_split.set_text("");
         }
+        fit_window(&self.win_guide, &self.guide_root, 380);
     }
 
     fn rebuild_decoder(&mut self) {
@@ -512,6 +516,13 @@ impl Ui {
             row.append(&cell);
         }
         self.dec_box.append(&row);
+        let root = self
+            .win_decoder
+            .child()
+            .and_then(|c| c.downcast::<gtk::Box>().ok());
+        if let Some(root) = root {
+            fit_window(&self.win_decoder, &root, 80);
+        }
         self.apply_input_regions();
     }
 
@@ -580,6 +591,11 @@ impl Ui {
         bar.append(&align);
         bar.append(&reset_zone);
         bar.append(&reset_all);
+        let path = self.decoder.subzone.clone().unwrap_or_else(|| "all".into());
+        let crumb = label(&format!("{} / {}", self.area, path), 0.0);
+        crumb.add_css_class("crumb");
+        crumb.set_hexpand(true);
+        bar.append(&crumb);
         if let Some(ui) = self.weak_self.upgrade() {
             let ui2 = ui.clone();
             align.connect_clicked(move |_| {
@@ -1105,7 +1121,7 @@ impl Ui {
             None => "none".into(),
         };
         format!(
-            "area={} map={} act={} lvl={} char={} class={} focused={} progress={} timer={}/{} paused={} layouts={} decoder={} last={} window={}",
+            "area={} map={} act={} lvl={} char={} class={} focused={} progress={} timer={}/{} paused={} layouts={} decoder={} imgs={} sub={} last={} window={}",
             self.area,
             self.area_name.replace(' ', "_"),
             self.act,
@@ -1129,6 +1145,8 @@ impl Ui {
             } else {
                 "off"
             },
+            self.decoder.loaded.len(),
+            self.decoder.subzone.as_deref().unwrap_or("-"),
             last,
             window
         )
@@ -1169,6 +1187,14 @@ fn layer_window(app: &gtk::Application, namespace: &str) -> gtk::ApplicationWind
     win.set_margin(Edge::Top, 140);
     win.present();
     win
+}
+
+/// GTK windows grow to fit content but do not shrink; layer surfaces need an
+/// explicit size after a rebuild or they keep the largest grid they ever had.
+fn fit_window(win: &gtk::ApplicationWindow, root: &gtk::Box, min_w: i32) {
+    let (_, nat_w, _, _) = root.measure(gtk::Orientation::Horizontal, -1);
+    let (_, nat_h, _, _) = root.measure(gtk::Orientation::Vertical, nat_w);
+    win.set_default_size(nat_w.max(min_w) + 16, nat_h.max(32) + 16);
 }
 
 fn apply_pos(win: &gtk::ApplicationWindow, x: i32, y: i32) {
@@ -1311,6 +1337,7 @@ fn css(font_size: i32) -> String {
         button.flat {{ background: none; background-image: none; border: none; box-shadow: none; padding: 0 5px; min-width: 0; min-height: 0; }}
         button.flat:hover {{ background: rgba(255,255,255,0.12); }}
         button.flat label {{ color: #fff; }}
+        label.crumb {{ color: #bbbbbb; padding: 0 6px; }}
         "#,
         fs = font_size,
         fsh = (font_size - 2).max(8)

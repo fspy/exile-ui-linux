@@ -10,8 +10,9 @@ No OCR, no screen scraping, no input injection: everything is driven by the game
 
 ## Features
 
-- **Act-Decoder**: hold a key in town to show zone layout images for the current area,
-  with per-image rotate/flip/revert, sub-layout drill-down, variant exclusion,
+- **Act-Decoder**: hold a key to show the current area's layout images, with
+  hierarchical drill-down (`1` → `1_3` → `1_3_1`), isolate-on-select,
+  per-image rotate/flip/revert, variant exclusion,
   vertical/horizontal layouts, wheel resizing, drag positioning, and a locked
   semi-transparent click-through mode that follows you across zones.
 - **Act-Tracker (core)**: campaign guide overlay that advances automatically when you
