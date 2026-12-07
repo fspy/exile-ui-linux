@@ -232,12 +232,7 @@ mod tests {
 
     #[test]
     fn groups_variants_and_respects_exclude() {
-        let dir = temp_zone_dir(&[
-            "g1_11 1.jpg",
-            "g1_11 2.jpg",
-            "g1_11 x.jpg",
-            "g1_11 1_1.jpg",
-        ]);
+        let dir = temp_zone_dir(&["g1_11 1.jpg", "g1_11 2.jpg", "g1_11 x.jpg", "g1_11 1_1.jpg"]);
         let index = ZoneIndex::load(&dir);
         let mut d = Decoder::default();
         d.set_area("G1_11", &index);

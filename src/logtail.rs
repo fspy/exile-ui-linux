@@ -266,7 +266,11 @@ mod tests {
     fn parses_level_line() {
         let line = "2026/09/04 20:12:07 5628869 3ef23348 [INFO Client 320] : WokAndWoll (Monk) is now level 11";
         match parse_line(line) {
-            Some(LogEvent::Level { level, class, character }) => {
+            Some(LogEvent::Level {
+                level,
+                class,
+                character,
+            }) => {
                 assert_eq!(level, 11);
                 assert_eq!(class, "Monk");
                 assert_eq!(character, "WokAndWoll");

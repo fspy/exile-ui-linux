@@ -132,7 +132,6 @@ fn spawn_cursor(_tx: Sender<Event>, shared: SharedState, _patterns: Vec<String>)
                         if let Ok(mut s) = shared.lock() {
                             s.cursor = pos;
                         }
-
                     }
                 }
                 std::thread::sleep(Duration::from_millis(40));

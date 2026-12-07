@@ -304,7 +304,6 @@ impl Guide {
         self.target_area.clear();
         true
     }
-
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -558,7 +557,8 @@ mod tests {
     #[test]
     fn markup_color_and_area_translation() {
         let g = {
-            let mut g = guide_from(r#"[["(color:red)info: hello", "enter areaidg1_town ;; clearfell"]]"#);
+            let mut g =
+                guide_from(r#"[["(color:red)info: hello", "enter areaidg1_town ;; clearfell"]]"#);
             g.rebuild(true, true, true, &areas(), 1);
             g
         };
@@ -589,7 +589,13 @@ mod tests {
         let texts: Vec<String> = g
             .lines
             .iter()
-            .map(|l| l.segs.iter().map(|s| s.text.clone()).collect::<Vec<_>>().join(" "))
+            .map(|l| {
+                l.segs
+                    .iter()
+                    .map(|s| s.text.clone())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
             .collect();
         assert_eq!(texts, vec!["normal", "ls only"]);
     }

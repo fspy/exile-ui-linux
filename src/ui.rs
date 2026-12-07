@@ -1089,7 +1089,11 @@ impl Ui {
             t.total + t.current_split,
             t.current_split,
             t.paused,
-            if self.decoder.has_layouts() { "yes" } else { "no" },
+            if self.decoder.has_layouts() {
+                "yes"
+            } else {
+                "no"
+            },
             if self.decoder_tab {
                 "tab"
             } else if self.decoder_locked {
