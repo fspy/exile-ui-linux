@@ -99,8 +99,9 @@ Notes:
 
 - `non_consuming`/`release` are the Lua equivalents of AHK's `~` passthrough and
   the press/release pairing the hold detection needs.
-- `Alt_L` (hold-Alt upstream parity) is supported but commented out in the snippet:
-  binding a modkey-only keysym can interfere with your existing `ALT + …` binds.
+- Hold **Alt while holding the omni gesture** to toggle the locked overlay (it
+  then stays up after you release the mouse). The `Alt_L` bind lives inside the
+  gesture submap, so Alt is unaffected everywhere else.
 - `SUPER+P` is already `window.pseudo()` in the default config, so timer-pause uses
   `SUPER+SHIFT+P`.
 - All commands are ignored unless the game window is focused, and the overlays
