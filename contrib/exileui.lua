@@ -4,50 +4,56 @@
 --   require("exileui")
 -- to ~/.config/hypr/hyprland.lua (after the other requires).
 --
--- All commands are no-ops unless the game window is focused, so the binds are
--- safe to keep global. The `non_consuming` option is the Lua equivalent of the
--- old `bindn` flag: the key still reaches the focused window (the game), which
--- is what makes Tab / digits / Alt behave like they did under AHK.
+-- Trigger design:
+--   * The omni-gesture (hold to show layouts + hints) is on the MIDDLE MOUSE
+--     button — it doesn't fight with the game's own Tab/Alt handling.
+--   * While held, a submap makes 1-7 select layout variants (and the keys are
+--     still passed through to the game).
+--   * Mouse release binds must use `release = true` WITHOUT `mouse = true`
+--     (the Lua API rejects that combination: "mouse is exclusive").
 
--- ── autostart the daemon with the session ────────────────────────────────────
-hl.on("hyprland.start", function()
-	hl.exec_cmd("exileui")
+-- ── omni gesture: hold middle mouse → decoder layouts + guide hints ──────────
+hl.bind("mouse:274", function()
+	hl.dispatch(hl.dsp.submap("exileui"))
+	hl.dispatch(hl.dsp.exec_cmd("exileui omni-press"))
+end, { mouse = true, non_consuming = true, submap_universal = true })
+
+hl.bind("mouse:274", function()
+	hl.dispatch(hl.dsp.exec_cmd("exileui omni-release"))
+	hl.dispatch(hl.dsp.submap("reset"))
+end, { release = true, non_consuming = true, submap_universal = true })
+
+-- Active while the omni gesture is held: pick a layout variant, or abort.
+hl.define_submap("exileui", function()
+	for i = 1, 7 do
+		hl.bind(tostring(i), hl.dsp.exec_cmd("exileui decoder-select " .. i), { non_consuming = true })
+	end
+	hl.bind("Escape", function()
+		hl.dispatch(hl.dsp.exec_cmd("exileui decoder-reset-zone"))
+		hl.dispatch(hl.dsp.exec_cmd("exileui omni-release"))
+		hl.dispatch(hl.dsp.submap("reset"))
+	end, { non_consuming = true })
 end)
 
--- ── omni-key: hold >=200 ms → decoder layouts (in town) + guide hints ────────
-hl.bind("Tab", hl.dsp.exec_cmd("exileui tab-press"), { non_consuming = true })
-hl.bind("Tab", hl.dsp.exec_cmd("exileui tab-release"), { release = true, non_consuming = true })
+-- ── dedicated decoder key (hold >=250 ms; tap passes through) ───────────────
+hl.bind("ALT + E", hl.dsp.exec_cmd("exileui decoder-press"), { non_consuming = true, submap_universal = true })
+hl.bind("ALT + E", hl.dsp.exec_cmd("exileui decoder-release"), { release = true, non_consuming = true, submap_universal = true })
 
--- ── dedicated decoder key: tap passes through, hold >=250 ms opens ───────────
-hl.bind("ALT + E", hl.dsp.exec_cmd("exileui decoder-press"), { non_consuming = true })
-hl.bind("ALT + E", hl.dsp.exec_cmd("exileui decoder-release"), { release = true, non_consuming = true })
-
--- ── locked-mode lock / hold-to-hide ──────────────────────────────────────────
--- Upstream parity is "hold Alt", but binding a modkey-only keysym (Alt_L) can
--- interact with your existing ALT+… binds; use this instead. While editing the
--- decoder it toggles the locked overlay; while locked, holding it hides.
-hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd("exileui decoder-alt-press"), { non_consuming = true })
-hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd("exileui decoder-alt-release"), { release = true, non_consuming = true })
-
--- If you want the original hold-Alt behavior and don't mind the caveat, swap
--- the two binds above for these:
--- hl.bind("Alt_L", hl.dsp.exec_cmd("exileui decoder-alt-press"), { non_consuming = true })
--- hl.bind("Alt_L", hl.dsp.exec_cmd("exileui decoder-alt-release"), { release = true, non_consuming = true })
+-- ── locked-mode lock / hold-to-hide ─────────────────────────────────────────
+-- While editing: toggles the locked overlay. While locked: holding it hides.
+hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd("exileui decoder-alt-press"), { non_consuming = true, submap_universal = true })
+hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd("exileui decoder-alt-release"), { release = true, non_consuming = true, submap_universal = true })
 
 -- ── guide panel ──────────────────────────────────────────────────────────────
-hl.bind("SUPER + G", hl.dsp.exec_cmd("exileui guide-toggle"))
--- non-consuming: F3/F4 keep working in other apps and in the game
-hl.bind("F3", hl.dsp.exec_cmd("exileui guide-prev"), { non_consuming = true })
-hl.bind("F4", hl.dsp.exec_cmd("exileui guide-next"), { non_consuming = true })
+hl.bind("SUPER + G", hl.dsp.exec_cmd("exileui guide-toggle"), { submap_universal = true })
+hl.bind("F3", hl.dsp.exec_cmd("exileui guide-prev"), { non_consuming = true, submap_universal = true })
+hl.bind("F4", hl.dsp.exec_cmd("exileui guide-next"), { non_consuming = true, submap_universal = true })
 -- (SUPER+P is already window.pseudo() in the default config — use SHIFT+P)
-hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("exileui timer-pause"))
-
--- ── layout variant selection while the decoder is open ───────────────────────
--- non-consuming: the game still receives 1-7 for skill slots.
-for i = 1, 7 do
-	hl.bind(tostring(i), hl.dsp.exec_cmd("exileui decoder-select " .. i), { non_consuming = true })
-end
+hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("exileui timer-pause"), { submap_universal = true })
 
 -- ── arrangement / reset ──────────────────────────────────────────────────────
-hl.bind("SUPER + SHIFT + D", hl.dsp.exec_cmd("exileui decoder-align"))
-hl.bind("SUPER + SHIFT + R", hl.dsp.exec_cmd("exileui decoder-reset-zone"))
+hl.bind("SUPER + SHIFT + D", hl.dsp.exec_cmd("exileui decoder-align"), { submap_universal = true })
+hl.bind("SUPER + SHIFT + R", hl.dsp.exec_cmd("exileui decoder-reset-zone"), { submap_universal = true })
+
+-- Prefer a side mouse button? Swap in mouse:275 (back) / mouse:276 (forward),
+-- e.g. if middle mouse is a skill in your build.

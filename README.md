@@ -64,31 +64,35 @@ require("exileui")
 The snippet autostarts the daemon and wires the binds:
 
 ```lua
+-- autostart with the session
 hl.on("hyprland.start", function()
 	hl.exec_cmd("exileui")
 end)
 
--- omni-key: hold >=200ms → decoder layouts (in town) + guide hints.
--- non_consuming = the old `bindn` flag: the key still reaches the game.
-hl.bind("Tab", hl.dsp.exec_cmd("exileui tab-press"), { non_consuming = true })
-hl.bind("Tab", hl.dsp.exec_cmd("exileui tab-release"), { release = true, non_consuming = true })
+-- omni gesture: hold middle mouse → decoder layouts + guide hints.
+-- Mouse release binds use { release = true } without `mouse` (the Lua API
+-- rejects "mouse + release": "mouse is exclusive").
+hl.bind("mouse:274", function()
+	hl.dispatch(hl.dsp.submap("exileui"))
+	hl.dispatch(hl.dsp.exec_cmd("exileui omni-press"))
+end, { mouse = true, non_consuming = true, submap_universal = true })
 
--- dedicated decoder key (tap = passthrough, hold >=250ms = overlay)
-hl.bind("ALT + E", hl.dsp.exec_cmd("exileui decoder-press"), { non_consuming = true })
-hl.bind("ALT + E", hl.dsp.exec_cmd("exileui decoder-release"), { release = true, non_consuming = true })
+hl.bind("mouse:274", function()
+	hl.dispatch(hl.dsp.exec_cmd("exileui omni-release"))
+	hl.dispatch(hl.dsp.submap("reset"))
+end, { release = true, non_consuming = true, submap_universal = true })
 
--- locked mode: toggle while editing / hold-to-hide while locked
-hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd("exileui decoder-alt-press"), { non_consuming = true })
-hl.bind("SUPER + SHIFT + L", hl.dsp.exec_cmd("exileui decoder-alt-release"), { release = true, non_consuming = true })
-
-hl.bind("SUPER + G", hl.dsp.exec_cmd("exileui guide-toggle"))
-hl.bind("F3", hl.dsp.exec_cmd("exileui guide-prev"), { non_consuming = true })
-hl.bind("F4", hl.dsp.exec_cmd("exileui guide-next"), { non_consuming = true })
-hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("exileui timer-pause"))
-
-for i = 1, 7 do
-	hl.bind(tostring(i), hl.dsp.exec_cmd("exileui decoder-select " .. i), { non_consuming = true })
-end
+-- while held: 1-7 pick layout variants (still passed to the game), Esc aborts
+hl.define_submap("exileui", function()
+	for i = 1, 7 do
+		hl.bind(tostring(i), hl.dsp.exec_cmd("exileui decoder-select " .. i), { non_consuming = true })
+	end
+	hl.bind("Escape", function()
+		hl.dispatch(hl.dsp.exec_cmd("exileui decoder-reset-zone"))
+		hl.dispatch(hl.dsp.exec_cmd("exileui omni-release"))
+		hl.dispatch(hl.dsp.submap("reset"))
+	end, { non_consuming = true })
+end)
 ```
 
 Notes:

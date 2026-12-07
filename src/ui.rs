@@ -118,6 +118,7 @@ struct Ui {
     timer_acc: Instant,
     status_acc: Instant,
     save_acc: Instant,
+    last_cmd: Option<(Instant, String)>,
 
     win_guide: gtk::ApplicationWindow,
     guide_lines: gtk::Box,
@@ -188,6 +189,7 @@ impl Ui {
             timer_acc: Instant::now(),
             status_acc: Instant::now(),
             save_acc: Instant::now(),
+            last_cmd: None,
             win_guide,
             guide_lines: gtk::Box::new(gtk::Orientation::Vertical, 1),
             guide_controls: gtk::Box::new(gtk::Orientation::Vertical, 2),
@@ -781,7 +783,18 @@ impl Ui {
             return;
         };
         let needs_focus = !matches!(cmd, Ipc::Status | Ipc::Reload);
-        if needs_focus && !u.focused && std::env::var_os("EXILEUI_IGNORE_FOCUS").is_none() {
+        let gated = needs_focus
+            && !u.focused
+            && std::env::var_os("EXILEUI_IGNORE_FOCUS").is_none();
+        u.last_cmd = Some((
+            Instant::now(),
+            if gated {
+                format!("{}(gated)", cmd.name())
+            } else {
+                cmd.name().to_string()
+            },
+        ));
+        if gated {
             return;
         }
         match cmd {
@@ -1077,9 +1090,14 @@ impl Ui {
             .lock()
             .map(|s| s.last_window.clone())
             .unwrap_or_default();
+        let last = match &self.last_cmd {
+            Some((t, name)) => format!("{name}@{}s", t.elapsed().as_secs()),
+            None => "none".into(),
+        };
         format!(
-            "area={} act={} lvl={} char={} class={} focused={} progress={} timer={}/{} paused={} layouts={} decoder={} window={}",
+            "area={} map={} act={} lvl={} char={} class={} focused={} progress={} timer={}/{} paused={} layouts={} decoder={} last={} window={}",
             self.area,
+            self.area_name.replace(' ', "_"),
             self.act,
             self.level,
             self.character,
@@ -1101,6 +1119,7 @@ impl Ui {
             } else {
                 "off"
             },
+            last,
             window
         )
     }

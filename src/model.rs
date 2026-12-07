@@ -33,10 +33,34 @@ pub enum Ipc {
 }
 
 impl Ipc {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Ipc::TabPress => "omni-press",
+            Ipc::TabRelease => "omni-release",
+            Ipc::DecoderPress => "decoder-press",
+            Ipc::DecoderRelease => "decoder-release",
+            Ipc::DecoderLock => "decoder-lock",
+            Ipc::DecoderAltPress => "decoder-alt-press",
+            Ipc::DecoderAltRelease => "decoder-alt-release",
+            Ipc::DecoderSelect(_) => "decoder-select",
+            Ipc::DecoderResetZone => "decoder-reset-zone",
+            Ipc::DecoderAlign => "decoder-align",
+            Ipc::DecoderMBtn => "decoder-mbutton",
+            Ipc::GuideToggle => "guide-toggle",
+            Ipc::GuideNext => "guide-next",
+            Ipc::GuidePrev => "guide-prev",
+            Ipc::HintsShow => "hints-show",
+            Ipc::HintsHide => "hints-hide",
+            Ipc::TimerPause => "timer-pause",
+            Ipc::Status => "status",
+            Ipc::Reload => "reload-config",
+        }
+    }
+
     pub fn from_verb(verb: &str, arg: Option<&str>) -> Option<Ipc> {
         Some(match verb {
-            "tab-press" => Ipc::TabPress,
-            "tab-release" => Ipc::TabRelease,
+            "tab-press" | "omni-press" => Ipc::TabPress,
+            "tab-release" | "omni-release" => Ipc::TabRelease,
             "decoder-press" => Ipc::DecoderPress,
             "decoder-release" => Ipc::DecoderRelease,
             "decoder-lock" => Ipc::DecoderLock,
